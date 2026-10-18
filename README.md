@@ -1,14 +1,14 @@
-# Shade144 XOS16 144Hz Unlock
+# Shade144 Transsion OS 16 144Hz Unlock
 
-> Magellan dex patch to unlock 144Hz on Transsion XOS 16. Idle stays at 60Hz, unlocked apps run at 144Hz.
+> Magellan dex patch to unlock 144Hz on Transsion OS 16. Idle stays at 60Hz, unlocked apps run at 144Hz.
 
-Modern systemless module for Transsion XOS 16. One zip, flash anywhere.
+Modern systemless module for Transsion OS 16. One zip, flash anywhere.
 
 ---
 
 ## Overview
 
-XOS 16 caps many apps at `90Hz` via `Magellan` (`magellan_core.jar` + `refresh_rate_config.xml`). This module intercepts two methods:
+Transsion OS 16 caps many apps at `90Hz` via `Magellan` (`magellan_core.jar` + `refresh_rate_config.xml`). This module intercepts two methods:
 
 1. `d.F` - shade intercept
 2. `d.s` - transition-animating
@@ -17,7 +17,7 @@ Both are forced to return `144` instead of `90`. Idle mode (`60`) is preserved f
 
 Result: apps previously locked to 90Hz can run at 144Hz without a custom kernel or display overlay.
 
-**Module ID:** `shade144` | **Name:** `Shade144 XOS16` | **Author:** `wantrelax | wantnpc`
+**Module ID:** `shade144` | **Name:** `Shade144 Transsion OS 16` | **Author:** `wantrelax | wantnpc`
 
 ## Features
 
@@ -28,11 +28,11 @@ Result: apps previously locked to 90Hz can run at 144Hz without a custom kernel 
 - No custom kernel required
 - Systemless - safe for OTA (disable module before OTA)
 
-**Target device:** Transsion XOS 16 on Android 16, kernel 6.12.x (Infinix / Tecno / itel) with `system_ext/framework/magellan_core.jar`. Not applicable to AOSP / HyperOS / OneUI without Magellan.
+**Target device:** Transsion OS 16 on Android 16, kernel 6.12.x (Infinix / Tecno / itel) with `system_ext/framework/magellan_core.jar`. Not applicable to AOSP / HyperOS / OneUI without Magellan.
 
 ## Requirements
 
-- HIOS/XOS 16 on Android 16
+- Transsion OS 16 (XOS / HIOS) on Android 16
 - Root access with Android 16 support (KernelSU / KSUN recommended for WebUI)
 - `magellan_core.jar` present at `/system_ext/framework/`
 - Panel that actually supports 144Hz (check Settings > Display)
@@ -106,7 +106,7 @@ reboot
 |-------|----------|
 | Still 90Hz | Verify overlay: `ls -l /system_ext/framework/magellan_core.jar`. Check FPS overlay is enabled. |
 | Bootloop | Enter manager safe mode (KSU: hold volume, Magisk: safe mode) → disable module → reboot |
-| Refresh rate broken after update | Reflash latest zip, XOS updates often replace the jar |
+| Refresh rate broken after update | Reflash latest zip, OS updates often replace the jar |
 | No effect in games | Games have an internal FPS limiter, display unlock alone is not enough |
 
 Open an issue with: `magisk --version` / `ksu version`, `getprop ro.build.version`, `dumpsys display`.
