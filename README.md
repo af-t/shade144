@@ -1,91 +1,95 @@
 # Shade144 Transsion OS 16 144Hz Unlock
 
-> Magellan dex patch to unlock 144Hz on Transsion OS 16. Idle stays at 60Hz, unlocked apps run at 144Hz.
+> Patches your own `magellan_core.jar` at boot: shade, launcher and transitions at 144Hz, every app selectable for 144Hz in Settings. Idle stays at 60Hz.
 
-Modern systemless module for Transsion OS 16. One zip, flash anywhere.
+Systemless module for Transsion OS (XOS / HIOS / itel OS). One zip, no per-firmware jar.
 
 ---
 
 ## Overview
 
-Transsion OS 16 caps many apps at `90Hz` via `Magellan` (`magellan_core.jar` + `refresh_rate_config.xml`). This module intercepts two methods:
+Transsion OS decides refresh rates in `Magellan` (`/system_ext/framework/magellan_core.jar`). On many models it caps system animations and the shade at 90Hz and offers 144Hz in Settings for only a handful of apps.
 
-1. `d.F` - shade intercept
-2. `d.s` - transition-animating
-
-Both are forced to return `144` instead of `90`. Idle mode (`60`) is preserved for battery saving.
-
-Result: apps previously locked to 90Hz can run at 144Hz without a custom kernel or display overlay.
+Since v2 the module carries no prebuilt jar. A small patcher runs at boot, reads the device's own stock `magellan_core.jar`, patches it and the root manager mounts the result. After a firmware update the jar is patched again automatically.
 
 **Module ID:** `shade144` | **Name:** `Shade144 Transsion OS 16` | **Author:** `wantrelax | wantnpc`
 
 ## Features
 
-- 144Hz unlock for hundreds of packages (whitelist in `refresh_rate_config.xml`)
-- Built-in WebUI (KSU/KSUN): edit the per-app whitelist from the root manager, no manual XML editing
-- Idle stays at 60Hz - no extra drain when screen is static
-- Non-destructive patch: only overrides return value, no system refresh rate reconfiguration
-- No custom kernel required
-- Systemless - safe for OTA (disable module before OTA)
-
-**Target device:** Transsion OS 16 on Android 16, kernel 6.12.x (Infinix / Tecno / itel) with `system_ext/framework/magellan_core.jar`. Not applicable to AOSP / HyperOS / OneUI without Magellan.
+- System animations, the notification shade, control center and transitions at 144Hz (120Hz on panels without a 144Hz mode)
+- Launcher and SystemUI follow the same rate in both High and Auto mode (`com.transsion.launcher3`, `com.transsion.XOSLauncher`, `com.transsion.hilauncher`, `com.android.systemui`)
+- Settings > Display > Screen refresh rate > High > Customize App Refresh Rate offers 144Hz for every app, not only the stock whitelist
+- Idle stays at 60Hz
+- Optional caps for multi-window and screen recording (stock firmware caps both at 60Hz)
+- Patched from the device's own jar, so it follows OTA updates
+- If the firmware is not supported, nothing is mounted and the stock policy stays
 
 ## Requirements
 
-- Transsion OS 16 (XOS / HIOS) on Android 16
-- Root access with Android 16 support (KernelSU / KSUN recommended for WebUI)
-- `magellan_core.jar` present at `/system_ext/framework/`
-- Panel that actually supports 144Hz (check Settings > Display)
+- Transsion OS with `/system_ext/framework/magellan_core.jar`
+- Android 15 or newer (API 35), arm64
+- KernelSU, KernelSU Next, Magisk or APatch
+- A panel with a 144Hz mode for 144Hz (others get 120Hz)
+
+Tested on Infinix HOT 60 Pro (X6885), `X6885-16.3.0.165SP09`, KernelSU Next. Other models and firmwares should work when their Magellan build has the same structure; the installer tells you right away.
+
+## Install
+
+1. Flash the zip in your root manager. The installer runs a test patch and prints whether this firmware is supported.
+2. Reboot.
+3. For 144Hz, raise the system peak refresh rate once. Selecting High in Settings does not do this on the tested device, and Android caps every window at the peak rate:
+
+```sh
+su -c "settings put system peak_refresh_rate 144.0"
+# back to stock
+su -c "settings put system peak_refresh_rate 120.0"
+```
+
+4. Per-app 144Hz: Settings > Display > Screen refresh rate > **High**, then Customize App Refresh Rate and pick 144Hz for the app. These per-app choices only apply in High mode (Auto mode keeps its own 90/60Hz rules).
+
+Stock behaviour that stays: in High mode with peak 144, Magellan uses 120Hz instead of 144Hz while the screen brightness is very low (below about 40/255 on the tested device).
+
+## Settings
+
+All values are read live, no reboot needed. `persist` props survive a reboot; `debug` props win over them until the next reboot (set a `debug` prop to an empty string to fall back).
+
+| Prop | Values | Default | Effect |
+|------|--------|---------|--------|
+| `persist.sys.shade144.max_fps` | 90, 120, 144 | 144 | Animations, shade, launcher and SystemUI |
+| `persist.sys.shade144.mw_fps` | 60, 90, 120, 144 | firmware (60) | Cap while in multi-window / floating window |
+| `persist.sys.shade144.rec_fps` | 60, 90, 120, 144 | firmware (60) | Cap while the built-in screen recorder runs |
+| `debug.shade144.max_fps` etc. | same | unset | Temporary override |
+
+```sh
+su -c "setprop persist.sys.shade144.max_fps 120"
+```
 
 ## How It Works
 
 ```
-misc/module.prop                               → module metadata (id, version, description)
-scripts/action.sh                              → whitelist updater (bulk-add installed apps)
-bin/<abi>/whitelist_updater                    → native updater binary
-webroot/                                       → module WebUI (whitelist editor in the manager)
-system/system_ext/framework/magellan_core.jar  → patched jar (dex overlay)
-system/tr_product/etc/vconfig/magellan/refresh_rate_config.xml → package whitelist + modes
-misc/system.prop                               → additional system props (optional)
+module.prop            module metadata
+system.prop            Transsion game assistant feature flags
+customize.sh           install checks + test patch
+post-fs-data.sh        patches /system_ext/framework/magellan_core.jar at boot
+bin/patcher            the dex patcher (arm64, closed source, prebuilt)
+system/system_ext/framework/magellan_core.jar   created at boot, mounted by the manager
+patch.log              boot log of the patcher
 ```
 
-Patch logic:
+At `post-fs-data` (before module files are mounted) the script compares the stock jar with the one it patched last time. If it changed, the patcher rebuilds the patched jar from it. The patcher finds every target by Magellan's own log strings, not by obfuscated names, adds small helper methods and rewrites the dex (sorted ids, checksums). If a target is missing it refuses and the module mounts nothing.
 
-```java
-// before
-int d.F() { return 90; }
-int d.s() { return 90; }
+What the patch changes:
 
-// after (in overlaid magellan_core.jar)
-int d.F() { return 144; } // shade intercept
-int d.s() { return 144; } // transition-animating
-```
+- the animation refresh rate (used for the shade, unlock, transitions, split screen) returns the `max_fps` mode
+- the per-app High and Auto mode decisions return the `max_fps` mode for the launcher and SystemUI
+- the multi-window and screen recording caps can be raised through `mw_fps` / `rec_fps`
+- the "144Hz capable apps" list reported to Settings contains every installed package
 
-Config XML:
+## Upgrading from v1
 
-```xml
-<!-- auto = idle, high = active, max = peak, touch = touch boost -->
-<item package="com.termux" auto="60" high="90" max="144" touch="1" />
-<item package="com.shopee.sg" auto="90" high="90" max="144" touch="0" />
-```
-
-> `max="144"` is the unlock key. Every package with `max="144"` can reach 144Hz when active.
-
-## Customization
-
-Edit `system/tr_product/etc/vconfig/magellan/refresh_rate_config.xml` before flashing, or via overlay:
-
-```sh
-# Add your own package
-su -c "nano /data/adb/modules/shade144/system/tr_product/etc/vconfig/magellan/refresh_rate_config.xml"
-# add line:
-# <item package="com.example.app" auto="60" high="90" max="144" touch="1"></item>
-# then reboot
-```
-
-Tips:
-- `touch="1"` - boost to 144Hz on touch, best for interactive apps
-- `touch="0"` + `auto="90"` - 90Hz idle, more efficient for video/music apps
+- The WebUI, the whitelist XML overlay, the action button and `whitelist_updater` are gone. Per-app 144Hz is chosen in Settings now.
+- The bundled jar is gone; the module no longer replaces your Magellan version with an older one.
+- `system.prop` keeps the game assistant flags of v1 except `def_on`, `light_not`, `ray_tracing` and `anti_accidental`, which have no effect.
 
 ## Uninstall / Disable
 
@@ -94,57 +98,42 @@ Via manager: **Modules → Shade144 → Remove / Disable → Reboot**.
 Manual:
 
 ```sh
-su -c "rm -rf /data/adb/modules/shade144"
-# or just disable
 su -c "touch /data/adb/modules/shade144/disable"
+# or remove
+su -c "rm -rf /data/adb/modules/shade144"
 reboot
 ```
+
+Optionally restore the peak rate: `su -c "settings put system peak_refresh_rate 120.0"`.
 
 ## Troubleshooting
 
 | Issue | Solution |
 |-------|----------|
-| Still 90Hz | Verify overlay: `ls -l /system_ext/framework/magellan_core.jar`. Check FPS overlay is enabled. |
-| Bootloop | Enter manager safe mode (KSU: hold volume, Magisk: safe mode) → disable module → reboot |
-| Refresh rate broken after update | Reflash latest zip, OS updates often replace the jar |
-| No effect in games | Games have an internal FPS limiter, display unlock alone is not enough |
+| Still 120Hz | Set `peak_refresh_rate` to 144 (see Install), raise the brightness, check `persist.sys.shade144.max_fps` |
+| An app is not at 144Hz | Pick 144Hz for it in Customize App Refresh Rate and use High mode |
+| Nothing changed at all | Read `/data/adb/modules/shade144/patch.log`; "patch failed" means this firmware is not supported |
+| Bootloop | Boot the manager's safe mode, disable the module, reboot |
+| No effect in games | Games have their own FPS limiters |
 
-Open an issue with: `magisk --version` / `ksu version`, `getprop ro.build.version`, `dumpsys display`.
+Refresh rate overlay without developer options: `su -c "service call SurfaceFlinger 1034 i32 1"` (off: `i32 0`).
+
+Open an issue with: manager and version, `getprop ro.build.fingerprint`, and `patch.log`.
 
 ## Development
 
 ```sh
-# Clone
-git clone https://github.com/<user>/shade144.git
-cd shade144
-
-# Edit jar: decompile -> patch d.F/d.s -> recompile
-# or directly replace system/system_ext/framework/magellan_core.jar
-
-# Edit config
-nano system/tr_product/etc/vconfig/magellan/refresh_rate_config.xml
-
-# Test + build WebUI (Vue/Vite, dev mock for KSU icons)
-make -C src test              # C++ whitelist updater unit tests
-(cd webroot && npm install && npm run test && npm run check)
-(cd webroot && npm run build)
-
-# Pack flashable zip (root contains misc + system + scripts + webroot)
-./scripts/release.sh shade144-v1.1.0.zip
-# or let CI do it: push tag v1.1.0 -> Actions cross-compiles binaries,
-# builds webroot, and uploads shade144-v1.1.0.zip to the release
+./scripts/release.sh                     # dist/shade144-<version>.zip
+VERSION=v2.0.1 ./scripts/release.sh      # version from a tag
 ```
+
+CI syntax-checks the scripts and packs the zip on every push; a `v*` tag publishes the zip as a release. The patcher is built outside this repository and committed as `prebuilt/arm64-v8a/patcher`.
 
 ## License
 
-MIT - free to modify with attribution to the original author.
+MIT for the scripts in this repository. `prebuilt/arm64-v8a/patcher` is distributed as a binary only.
 
 ## Disclaimer
 
-- Use at your own risk. The module modifies the display framework.
+- Use at your own risk. The module changes the display refresh policy.
 - No guarantee of stable 144Hz in all apps - depends on workload and thermals.
-- Always back up the original `magellan_core.jar` before modification.
-
----
-
-**Need help?** Open an [Issue](../../issues) or discuss in your device Telegram / XDA thread. Include `dmesg` and `logcat` for bug reports.

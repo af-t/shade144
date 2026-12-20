@@ -1,21 +1,5 @@
-# Build artifacts
-src/whitelist_updater
-src/whitelist_test
-src/build/
+# Build and release output
 build/
-*.o
-*.a
-
-# Scratch prototype (outside repo, but ignore if accidentally created)
-node_modules/
-/package.json
-/package-lock.json
-pnpm-lock.yaml
-bun.lockb
-prototype/
-scratch/
-
-# Release
 dist/
 
 # Temp
